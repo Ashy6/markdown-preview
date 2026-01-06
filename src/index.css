@@ -1,5 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* 代码高亮样式 */
-@import 'highlight.js/styles/github.css';
 
 /* 自定义滚动条样式 */
 ::-webkit-scrollbar {
