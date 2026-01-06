@@ -1,10 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { tomorrow } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { FileText, Upload, FileIcon } from 'lucide-react';
+import { FileText, Upload, FileIcon, Expand, Shrink, Maximize2, Minimize2 } from 'lucide-react';
 
 interface MarkdownReaderProps {
   className?: string;
@@ -14,6 +14,24 @@ const MarkdownReader: React.FC<MarkdownReaderProps> = ({ className = '' }) => {
   const [markdownContent, setMarkdownContent] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  const toggleWide = useCallback(() => {
+    setWide((v) => !v);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (!document.fullscreenElement) {
+      await previewRef.current?.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      await document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  }, []);
 
   const handleFileUpload = useCallback((file: File) => {
     if (file.type === 'text/markdown' || file.name.endsWith('.md')) {
@@ -102,16 +120,93 @@ function hello() {
 **现在就开始使用吧！** 🚀`;
 
   return (
-    <div className={`min-h-screen bg-gradient-to-b from-slate-50 to-white ${className}`}>
+    <div ref={containerRef} className={`min-h-screen bg-gradient-to-b from-slate-50 to-white ${className}`}>
       <header className="sticky top-0 z-10 border-b bg-white/80 backdrop-blur">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Markdown 文档阅读器</h1>
-          <span className="text-sm text-slate-500">React · TypeScript · TailwindCSS</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleWide}
+              className="inline-flex items-center rounded-md border bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:bg-slate-50"
+              aria-label="切换宽屏模式"
+            >
+              {wide ? <Shrink className="w-4 h-4 mr-2" /> : <Expand className="w-4 h-4 mr-2" />}
+              {wide ? '窄屏' : '宽屏'}
+            </button>
+            
+          </div>
         </div>
       </header>
 
+      {wide && (
+        <div className="fixed inset-0 z-50 bg-white">
+          <div className="flex items-center justify-between border-b px-4 py-3">
+            <div className="text-sm text-slate-700">宽屏模式</div>
+            <button
+              onClick={toggleWide}
+              className="inline-flex items-center rounded-md border bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:bg-slate-50"
+            >
+              <Shrink className="w-4 h-4 mr-2" />退出宽屏
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-6 p-4 h-[calc(100vh-56px)]">
+            <div className="bg-white rounded-xl shadow-sm border flex flex-col">
+              <div className="p-4 border-b">
+                <h2 className="text-lg font-semibold text-slate-800">Markdown 内容</h2>
+              </div>
+              <div className="p-4 flex-1 overflow-hidden">
+                <textarea
+                  value={markdownContent || sampleMarkdown}
+                  onChange={(e) => setMarkdownContent(e.target.value)}
+                  placeholder="在这里输入或粘贴 Markdown 内容..."
+                  className="w-full h-full p-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm bg-slate-50"
+                />
+              </div>
+            </div>
+            <div ref={previewRef} className="bg-white rounded-xl shadow-sm border flex flex-col">
+              <div className="p-4 border-b flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-slate-800">渲染结果</h2>
+                <button
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center rounded-md border bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:bg-slate-50"
+                >
+                  {isFullscreen ? <Minimize2 className="w-4 h-4 mr-2" /> : <Maximize2 className="w-4 h-4 mr-2" />}
+                  {isFullscreen ? '退出全屏' : '全屏'}
+                </button>
+              </div>
+              <div className="p-4 flex-1 overflow-y-auto">
+                <div className="prose prose-slate max-w-none">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    rehypePlugins={[rehypeHighlight]}
+                    components={{
+                      code(props: any) {
+                        const { inline, className, children } = props;
+                        const match = /language-(\w+)/.exec(className || '');
+                        const codeStr = Array.isArray(children) ? children.join('') : String(children);
+                        return !inline && match ? (
+                          <SyntaxHighlighter style={tomorrow} language={match[1]} PreTag="div" {...props}>
+                            {codeStr.replace(/\n$/, '')}
+                          </SyntaxHighlighter>
+                        ) : (
+                          <code className={className} {...props}>
+                            {children}
+                          </code>
+                        );
+                      },
+                    }}
+                  >
+                    {markdownContent || sampleMarkdown}
+                  </ReactMarkdown>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="container mx-auto px-4 py-8">
-        <div className="max-w-7xl mx-auto">
+        <div className={`${wide ? 'max-w-none' : 'max-w-7xl'} mx-auto`}> 
           {/* 引导卡片 */}
           <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl border bg-white p-6 shadow-sm">
@@ -187,9 +282,16 @@ function hello() {
             </div>
 
             {/* 渲染结果 */}
-            <div className="bg-white rounded-xl shadow-sm border">
-              <div className="p-4 border-b">
+            <div ref={previewRef} className="bg-white rounded-xl shadow-sm border">
+              <div className="p-4 border-b flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-slate-800">渲染结果</h2>
+                <button
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center rounded-md border bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:bg-slate-50"
+                >
+                  {isFullscreen ? <Minimize2 className="w-4 h-4 mr-2" /> : <Maximize2 className="w-4 h-4 mr-2" />}
+                  {isFullscreen ? '退出全屏' : '全屏'}
+                </button>
               </div>
               <div className="p-4 h-96 overflow-y-auto">
                 <div className="prose prose-slate max-w-none">
